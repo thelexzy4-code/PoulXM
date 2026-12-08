@@ -1,0 +1,99 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Game Space</title><style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:transparent;overflow:hidden;font-family:"Rajdhani","Roboto Condensed",system-ui,sans-serif;color:#EDE9FE;user-select:none;-webkit-user-select:none}
+#root{position:fixed;inset:0}
+#skin{position:absolute;left:0;right:0;top:0;aspect-ratio:1180/335}
+#skin img,#skin canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#skin.off img,#skin.off canvas{filter:drop-shadow(0 0 3px #000) drop-shadow(0 0 6px #000c)}
+#hs button{position:absolute;background:transparent;border:0;outline:0;border-radius:12px}
+#hs button:active{background:#c4b5fd33}
+#dia{position:absolute;inset:0;width:100%;height:100%;display:none}
+body.col #skin,body.col #sheet{display:none}body.col #dia{display:block}
+#sheet{position:absolute;left:7%;right:7%;top:calc(100vw / 3.5224 + 4vw);display:none;filter:drop-shadow(0 0 1.4vw #7c3aedaa)}
+.cut{clip-path:polygon(2vw 0,calc(100% - 2vw) 0,100% 2vw,100% calc(100% - 2vw),calc(100% - 2vw) 100%,2vw 100%,0 calc(100% - 2vw),0 2vw)}
+#sheet .f{position:absolute;inset:0;background:linear-gradient(135deg,#C4B5FD,#7C3AED 45%,#4C1D95)}
+#sheet .i{position:absolute;inset:.25vw;background:radial-gradient(ellipse 80% 60% at 50% 0,#2e1670,#0b0820 75%)}
+#sheet .c{position:relative;padding:2vw 3vw;display:flex;flex-direction:column;gap:1vw;font-size:1.6vw;font-weight:600}
+#sheet h4{font-size:1.5vw;letter-spacing:.3em;color:#C4B5FD;font-weight:700}
+.r{display:flex;align-items:center;justify-content:space-between;gap:1.4vw}.r small{display:block;color:#a79bd6;font-weight:500;font-size:1.2vw}
+.b{background:linear-gradient(135deg,#7C3AED,#4C1D95);border:1px solid #c4b5fd88;color:#fff;border-radius:.9vw;padding:.7vw 1.5vw;font-weight:700;font-size:1.5vw;font-family:inherit}
+.b.g{background:#ffffff14}.b.on{background:linear-gradient(135deg,#A78BFA,#7C3AED);box-shadow:0 0 1vw #a78bfa}
+.sw{width:4.2vw;height:2.3vw;border-radius:2vw;background:#3a3358;position:relative;flex:none;border:0}.sw i{position:absolute;top:.25vw;left:.25vw;width:1.8vw;height:1.8vw;border-radius:50%;background:#9a8fc0;transition:.15s}.sw.on{background:#7C3AED}.sw.on i{left:2.15vw;background:#fff}
+.bs{display:flex;gap:.8vw;flex-wrap:wrap}input[type=range]{accent-color:#A78BFA;width:22vw;height:2vw}
+#toast{position:absolute;left:50%;top:calc(100vw / 3.5224 + .5vw);transform:translateX(-50%);background:#000d;border:1px solid #c4b5fd;border-radius:2vw;padding:.5vw 1.6vw;font-size:1.6vw;font-weight:600;opacity:0;transition:opacity .2s;white-space:nowrap;pointer-events:none;color:#fff;z-index:5}
+</style></head><body>
+<div id="root"><div id="toast"></div><div id="sheet"><div class="f cut"></div><div class="i cut"></div><div class="c" id="sc"></div></div>
+<div id="skin"><img id="img"><canvas id="cv"></canvas><div id="hs"></div></div>
+<img id="dia"></div>
+<script>
+const demo={stats:()=>JSON.stringify({cpu:62,ramPct:81,temp:38,bat:80,chg:false,netKB:900,hz:60}),fps:()=>60,cfg:()=>'{"mon":true,"cross":false,"xz":24,"size":1,"gs":true,"autoCol":true,"gsBg":"on"}',setMon:b=>b?'Monitor aktif':'Monitor mati',setCross:b=>b?'Crosshair aktif':'Crosshair mati',xz:d=>'Ukuran crosshair',msz:d=>'Ukuran monitor',boost:()=>'Turbo: 254 MB dibebaskan',dnd:b=>'Jangan Ganggu',dndOn:()=>false,bright:()=>14,setBright:p=>'',vol:()=>40,setVol:p=>'',refreshInfo:()=>JSON.stringify({cur:60,list:[60,90,120]}),setRefresh:h=>'Refresh rate '+h+' Hz',shot:()=>'Screenshot tersimpan',rec:o=>o?'Merekam...':'Rekaman tersimpan',recOn:()=>false,resSet:p=>'Resolusi '+p+'%',resReset:()=>'Resolusi normal',sens:m=>'Waktu tahan '+m+' ms',sensGet:()=>400,macroInfo:()=>JSON.stringify({on:false,run:false,cps:8}),macroEnable:()=>'Layanan aktif',macroPick:()=>'Geser target',macroStart:c=>'Mulai',macroStop:()=>'Berhenti',gsSet:(k,v)=>'OK',matikan:()=>'',openApp:()=>'',collapsed:()=>0,sheet:()=>0};
+const G=window.PG||demo,$=id=>document.getElementById(id),Q=new URLSearchParams(location.search);
+const OX=10,OY=225,SW=1180,SH=335;let cf={},sheetKey=null,recOn=false,macroRun=false,T,CT,autoCol=true,fpsV=-1,hz=60;
+document.body.classList.toggle('col',Q.get('s')=='col');
+const bgm=Q.get('bg')=='off'?'off':'on';$('skin').className=bgm=='off'?'off':'';$('img').src='gs_skin_'+bgm+'.png';$('dia').src='gs_dia_'+bgm+'.png';
+function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(T);T=setTimeout(()=>e.style.opacity=0,2400)}
+function J(f,d){try{return JSON.parse(f())}catch(e){return d}}
+function arm(){clearTimeout(CT);if(autoCol&&!sheetKey)CT=setTimeout(()=>setCol(true),6000)}
+function setCol(b){document.body.classList.toggle('col',b);if(b){closeSheet(true)}G.collapsed(b);if(!b)arm()}
+const HX=[['macro',117,327],['peng',225,327],['sens',332,327],['res',117,408],['cross',225,408],['mon',332,408],['app',873,327],['off',978,327],['turbo',1085,327],['rr',873,408],['rec',978,408],['ss',1085,408]];
+const hs=$('hs'),pct=(x,y,w,h)=>`left:${(x-OX)/SW*100}%;top:${(y-OY)/SH*100}%;width:${w/SW*100}%;height:${h/SH*100}%`;
+HX.forEach(([k,x,y])=>{const b=document.createElement('button');b.dataset.k=k;b.style.cssText=pct(x-50,y-30,100,76);hs.appendChild(b)});
+const dB=document.createElement('button');dB.dataset.k='dia';dB.style.cssText=pct(558,455,84,90);hs.appendChild(dB);
+const SL=[['br',141,414,130,425],['vo',786,1059,775,1070]];
+SL.forEach(([k,a,b,x0,x1])=>{const e=document.createElement('div');e.dataset.sl=k;e.style.cssText='position:absolute;'+pct(x0,498,x1-x0,32);hs.appendChild(e)});
+let VB=14,VV=40;
+function slide(k,ev,a,b){const r=$('skin').getBoundingClientRect(),X=(ev.clientX-r.left)/r.width*SW+OX;const v=Math.round(Math.max(0,Math.min(1,(X-a)/(b-a)))*100);if(k=='br'){VB=Math.max(1,v);G.setBright(VB)}else{VV=v;G.setVol(VV)}draw();arm()}
+hs.querySelectorAll('[data-sl]').forEach(e=>{const k=e.dataset.sl,[,a,b]=SL.find(s=>s[0]==k);let d=0;e.onpointerdown=ev=>{d=1;e.setPointerCapture(ev.pointerId);slide(k,ev,a,b)};e.onpointermove=ev=>{if(d)slide(k,ev,a,b)};e.onpointerup=()=>d=0});
+const cv=$('cv'),ctx=cv.getContext('2d');let S={cpu:0,ramPct:0,temp:0,bat:0,hz:60};
+function fit(){const w=$('skin').clientWidth;if(!w)return;const dpr=window.devicePixelRatio||1;cv.width=Math.round(w*dpr);cv.height=Math.round(w*SH/SW*dpr);draw()}
+function hex(cx,cy,r,col){ctx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-90);ctx.lineTo(cx+r*Math.cos(a),cy+r*Math.sin(a))}ctx.closePath();ctx.strokeStyle=col;ctx.lineWidth=2.2;ctx.shadowColor=col;ctx.shadowBlur=10;ctx.stroke();ctx.shadowBlur=0}
+function txt(t,x,y,px,col,al,w){ctx.font=`${w||700} ${px}px Rajdhani,"Roboto Condensed",system-ui,sans-serif`;ctx.fillStyle=col;ctx.textAlign=al||'center';ctx.textBaseline='middle';ctx.fillText(t,x,y)}
+function bar(x0,n,frac,c0,c1){for(let i=0;i<n;i++){const lit=i<Math.round(frac*n);ctx.fillStyle=lit?(i<n/2?c0:c1):'#2f3350';ctx.fillRect(x0+i*9.1,463,8,5)}}
+function slider(a,b,v,val,mir){ctx.fillStyle='#4a4f6e';ctx.fillRect(a,511,b-a,6);const x=a+(b-a)*v/100;ctx.fillStyle='#A964C9';ctx.fillRect(a,511,x-a,6);
+ ctx.fillStyle='#E7E2EE';ctx.beginPath();ctx.moveTo(x-5,501);ctx.lineTo(x+7,501);ctx.lineTo(x+3,525);ctx.lineTo(x-9,525);ctx.closePath();ctx.fill();txt(String(val),mir?763:437,514,17,'#EDEBF2')}
+function draw(){const k=cv.width/SW;if(!k||!isFinite(k))return;ctx.setTransform(k,0,0,k,-OX*k,-OY*k);ctx.clearRect(OX,OY,SW,SH);
+ const d=new Date(),h12=d.getHours()%12||12,tm=h12+':'+String(d.getMinutes()).padStart(2,'0')+' '+(d.getHours()<12?'AM':'PM');txt(tm,598.5,267.5,16,'#E9E8F0');
+ const real=fpsV>=0,val=real?fpsV:Math.round(S.hz||hz),frac=Math.min(1,val/Math.max(1,S.hz||hz));
+ txt(real?'FPS':'Hz',600.5,328.5,13,'#B58AD9');txt(String(val),600.5,362,42,'#EDEBF2');txt(real?(val>=(S.hz||60)*.92?'STABIL':'TURUN'):'LAYAR',600.5,397.5,13,'#B58AD9');
+ const cx=600.5,cy=362.7,n=28,st=140*Math.PI/180,sw=263*Math.PI/180,sg=sw/n,gp=1.3*Math.PI/180,lit=Math.round(frac*n);
+ for(let i=0;i<n;i++){const a0=st+i*sg+gp/2,a1=st+(i+1)*sg-gp/2,on=i<lit;ctx.beginPath();ctx.arc(cx,cy,78,a0,a1);ctx.arc(cx,cy,60,a1,a0,true);ctx.closePath();ctx.fillStyle=on?'#B58AD9':'#363a58';ctx.shadowColor='#A678E3';ctx.shadowBlur=on?9:0;ctx.fill()}
+ ctx.shadowBlur=9;ctx.shadowColor='#A678E3';ctx.fillStyle='#CDA9EC';ctx.beginPath();ctx.arc(cx+70*Math.cos(st+sw+.02),cy+70*Math.sin(st+sw+.02),5.5,0,7);ctx.fill();ctx.shadowBlur=0;
+ txt(S.ramPct+'%',563,447,16,'#EDEBF2');txt(Math.max(0,S.cpu)+'%',687,447,16,'#EDEBF2');bar(487,11,S.ramPct/100,'#7B3FB5','#B58AD9');bar(614,11,Math.max(0,S.cpu)/100,'#9B66CF','#C7A4E8');
+ slider(141,414,VB,VB,false);slider(786,1059,VV,VV,true);txt(String(Math.round(hz)),873,408,18,'#EDEBF2');
+ if(cf.cross)hex(225,408,30,'#E2C2FF');if(cf.mon)hex(332,408,30,'#E2C2FF');if(macroRun)hex(117,327,30,'#E2C2FF');
+ if(recOn){ctx.fillStyle='#ff4d6d';ctx.shadowColor='#ff4d6d';ctx.shadowBlur=8;ctx.beginPath();ctx.arc(992,396,4,0,7);ctx.fill();ctx.shadowBlur=0}}
+function tick(){S=J(G.stats,S);hz=S.hz||hz;cf=J(G.cfg,cf);autoCol=cf.autoCol!==false;recOn=!!G.recOn();draw()}
+function slow(){const f=+G.fps();fpsV=f>0?f:-1;const r=J(G.refreshInfo,{cur:hz});hz=r.cur||hz}
+setInterval(tick,1000);setInterval(()=>setTimeout(slow,0),1800);
+function openSheet(k){sheetKey=k;clearTimeout(CT);G.sheet(true);$('sheet').style.display='block';setTimeout(()=>renderSheet(k),60)}
+function closeSheet(q){sheetKey=null;$('sheet').style.display='none';if(!q)G.sheet(false);arm()}
+const sw2=(id,on)=>`<button class="sw${on?' on':''}" id="${id}"><i></i></button>`;
+function renderSheet(k){const c=$('sc');let h='';
+ if(k=='peng'){const dn=!!G.dndOn();h=`<h4>PENGATURAN</h4><div class="r"><span>Tampil otomatis saat game mulai</span>${sw2('p1',cf.gs!==false)}</div><div class="r"><span>Sembunyikan otomatis (6 dtk)</span>${sw2('p2',autoCol)}</div><div class="r"><span>Jangan Ganggu</span>${sw2('p3',dn)}</div><div class="r"><span>Latar panel gelap</span>${sw2('p4',bgm=='on')}</div><div class="r"><span>Garis geser di tepi kanan</span>${sw2('p5',cf.gsHandle!==false)}</div><div class="r"><span>Ukuran crosshair</span><span class="bs"><button class="b g" id="x1">−</button><button class="b g" id="x2">+</button></span></div><div class="r"><span>Ukuran monitor</span><span class="bs"><button class="b g" id="m1">−</button><button class="b g" id="m2">+</button></span></div><button class="b" id="cl">Tutup</button>`}
+ if(k=='sens'){const cur=+G.sensGet();h=`<h4>SENSITIVITAS SENTUHAN</h4><div class="bs">${[[300,'Cepat'],[400,'Normal'],[600,'Lambat']].map(([m,n])=>`<button class="b${cur==m?' on':''}" data-m="${m}">${n} (${m} ms)</button>`).join('')}</div><span class="r"><small>Mengatur waktu tahan-lama sentuhan di sistem. Sensitivitas di dalam game tetap diatur lewat pengaturan game.</small></span><button class="b" id="cl">Tutup</button>`}
+ if(k=='res'){h=`<h4>RESOLUSI LAYAR</h4><div class="bs">${[100,90,80,70].map(p=>`<button class="b g" data-p="${p}">${p}%</button>`).join('')}<button class="b" id="rs">Reset</button></div><span class="r"><small>Menurunkan resolusi mengurangi beban GPU. Butuh Shizuku aktif. Di-reset otomatis saat Matikan.</small></span><button class="b" id="cl">Tutup</button>`}
+ if(k=='macro'){const m=J(G.macroInfo,{});h=`<h4>MACRO KETUK OTOMATIS</h4><div class="r"><span>Layanan: <b>${m.on?'aktif':'mati'}</b></span><button class="b g" id="me">Aktifkan layanan</button></div><div class="r"><span>Kecepatan: <b id="cv2">${m.cps||8}</b> ketukan/dtk</span><input type="range" id="mc" min="1" max="20" value="${m.cps||8}"></div><div class="bs"><button class="b g" id="mp">Pilih titik</button><button class="b" id="mg">${macroRun?'Berhenti':'Mulai'}</button></div><span class="r"><small>Geser lingkaran ke titik yang diketuk, lalu Mulai. Pemakaian macro bisa melanggar aturan game online.</small></span><button class="b g" id="cl">Tutup</button>`}
+ c.innerHTML=h;const cl=$('cl');if(cl)cl.onclick=()=>closeSheet();
+ if(k=='peng'){const sv=(id,fn)=>$(id).onclick=()=>{const on=!$(id).classList.contains('on');$(id).classList.toggle('on',on);toast(fn(on))};
+  sv('p1',on=>G.gsSet('gs',on));sv('p2',on=>G.gsSet('autoCol',on));sv('p3',on=>G.dnd(on));sv('p5',on=>G.gsSet('gsHandle',on));sv('p4',on=>{G.gsSet('gsBg',on?'on':'off');return 'Latar panel '+(on?'gelap':'transparan')+' (berlaku saat panel dibuka ulang)'});
+  $('x1').onclick=()=>toast(G.xz(-4));$('x2').onclick=()=>toast(G.xz(4));$('m1').onclick=()=>toast(G.msz(-1));$('m2').onclick=()=>toast(G.msz(1))}
+ if(k=='sens')c.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{toast(G.sens(+b.dataset.m));renderSheet('sens')});
+ if(k=='res'){c.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>toast(G.resSet(+b.dataset.p)));$('rs').onclick=()=>toast(G.resReset())}
+ if(k=='macro'){$('me').onclick=()=>{toast(G.macroEnable());setTimeout(()=>renderSheet('macro'),900)};$('mc').oninput=()=>$('cv2').textContent=$('mc').value;$('mp').onclick=()=>toast(G.macroPick());
+  $('mg').onclick=()=>{if(macroRun){toast(G.macroStop());macroRun=false}else{toast(G.macroStart(+$('mc').value));macroRun=true}renderSheet('macro');draw()}}}
+hs.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;const k=b.dataset.k;arm();
+ const th=sk=>sheetKey==sk?closeSheet():openSheet(sk);
+ if(k=='dia')return setCol(true);
+ if(k=='macro')return th('macro');if(k=='peng')return th('peng');if(k=='sens')return th('sens');if(k=='res')return th('res');
+ if(k=='cross'){toast(G.setCross(!cf.cross));setTimeout(tick,250)}
+ else if(k=='mon'){toast(G.setMon(!cf.mon));setTimeout(tick,250)}
+ else if(k=='app')G.openApp();
+ else if(k=='off'){toast('Panel ditutup. Geser garis di tepi kanan untuk membuka lagi.');setTimeout(()=>G.matikan(),500)}
+ else if(k=='turbo'){toast('Turbo: membersihkan...');setTimeout(()=>toast(G.boost()),60)}
+ else if(k=='rr'){const r=J(G.refreshInfo,{cur:hz,list:[hz]}),l=r.list&&r.list.length?r.list:[hz],nx=l[(l.indexOf(r.cur)+1)%l.length];toast(G.setRefresh(nx));setTimeout(slow,1500)}
+ else if(k=='rec'){toast(G.rec(!recOn));setTimeout(tick,400)}
+ else if(k=='ss'){toast('Mengambil screenshot...');setTimeout(()=>toast(G.shot()),80)}};
+new ResizeObserver(fit).observe($('skin'));
+VB=+G.bright()||14;VV=+G.vol()||40;tick();fit();arm();
+$('dia').onclick=()=>setCol(false);
+</script></body></html>
